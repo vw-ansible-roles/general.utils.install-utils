@@ -1,2 +1,4 @@
 ---
-# vars file for install-utils
+# vars file
+redhat_utils_pkg_list: "nmap , wget , unzip, traceroute, ftp, rsync"
+debian_utils_pkg_list: "nmap , net-tools , unzip, traceroute, ftp, dnsutils, lsof, cryptsetup, hdparm, git, jq, rsync"
