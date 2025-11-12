@@ -7,3 +7,7 @@
 - name: Import packages installation tasks (Debian)
   import_tasks: install_utils-debian.yml
   when: ansible_facts['os_family']|lower == 'debian' or ansible_facts['os_family']|lower == 'osmc' or ansible_facts['os_family']|lower == 'libreelec'
+
+- name: Import miscellaneous tasks (Debian)
+  import_tasks: misc-debian.yml
+  when: ansible_facts['os_family']|lower == 'debian' or ansible_facts['os_family']|lower == 'osmc' or ansible_facts['os_family']|lower == 'libreelec'
