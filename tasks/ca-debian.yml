@@ -1,0 +1,81 @@
+---
+# tasks/main.yml
+
+- name: Copier les certificats CA locaux vers /usr/local/share/ca-certificates (extension .crt)
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/usr/local/share/ca-certificates/{{ item | basename | splitext | first }}.crt"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ ca_utils_certificates_files }}"
+  notify: Update CA certificates
+
+# On force l'exécution des handlers ici pour que les liens .pem
+# existent dans /etc/ssl/certs avant de construire la policy Firefox
+- name: Exécuter update-ca-certificates si nécessaire
+  ansible.builtin.meta: flush_handlers
+
+- name: Politique Firefox pour les certificats
+  when: ca_utils_set_firefox_certificates_policies | default(false) | bool
+  block:
+
+    - name: Créer le répertoire /etc/firefox/policies
+      ansible.builtin.file:
+        path: /etc/firefox/policies
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Vérifier si policies.json existe
+      ansible.builtin.stat:
+        path: /etc/firefox/policies/policies.json
+      register: ca_utils_policies_stat
+
+    - name: Lire le contenu actuel de policies.json
+      ansible.builtin.slurp:
+        src: /etc/firefox/policies/policies.json
+      register: ca_utils_policies_slurp
+      when: ca_utils_policies_stat.stat.exists
+
+    - name: Construire la liste des certificats (liens dans /etc/ssl/certs)
+      ansible.builtin.set_fact:
+        ca_utils_firefox_certs: >-
+          {{ ca_utils_certificates_files
+             | map('basename')
+             | map('regex_replace', '\.[^.]*$', '')
+             | map('regex_replace', '^(.*)$', '/etc/ssl/certs/\1.pem')
+             | list }}
+
+    - name: Charger le JSON existant (ou un dictionnaire vide)
+      ansible.builtin.set_fact:
+        ca_utils_policies_current: >-
+          {{ (ca_utils_policies_slurp.content | b64decode | from_json)
+             if (ca_utils_policies_stat.stat.exists
+                 and (ca_utils_policies_slurp.content | b64decode | trim | length > 0))
+             else {} }}
+
+    - name: Calculer le nouveau contenu fusionné
+      ansible.builtin.set_fact:
+        ca_utils_policies_new: >-
+          {{ ca_utils_policies_current
+             | combine(
+                 {'policies': {'Certificates': {'Install':
+                   (
+                     (ca_utils_policies_current.policies.Certificates.Install
+                        | default([]))
+                     + ca_utils_firefox_certs
+                   ) | unique | list
+                 }}},
+                 recursive=True,
+                 list_merge='replace'
+               ) }}
+
+    - name: Écrire policies.json (en préservant les clés existantes)
+      ansible.builtin.copy:
+        content: "{{ ca_utils_policies_new | to_nice_json(indent=2) }}\n"
+        dest: /etc/firefox/policies/policies.json
+        owner: root
+        group: root
+        mode: "0644"

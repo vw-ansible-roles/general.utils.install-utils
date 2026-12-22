@@ -1,13 +1,17 @@
 ---
 # tasks file for install-utils
-- name: Import packages installation tasks (Redhat)
-  import_tasks: install_utils-redhat.yml
-  when: ansible_facts['os_family']|lower == 'redhat'
-
 - name: Import packages installation tasks (Debian)
   import_tasks: install_utils-debian.yml
   when: ansible_facts['os_family']|lower == 'debian' or ansible_facts['os_family']|lower == 'osmc' or ansible_facts['os_family']|lower == 'libreelec'
 
 - name: Import miscellaneous tasks (Debian)
   import_tasks: misc-debian.yml
+  when: ansible_facts['os_family']|lower == 'debian' or ansible_facts['os_family']|lower == 'osmc' or ansible_facts['os_family']|lower == 'libreelec'
+
+- name: Import ca certificates
+  import_tasks: ca-debian.yml
+  when: ca_utils_import_certificates and (ansible_facts['os_family']|lower == 'debian' or ansible_facts['os_family']|lower == 'osmc' or ansible_facts['os_family']|lower == 'libreelec')
+
+- name: Set Browsers default search engines
+  import_tasks: ds-debian.yml
   when: ansible_facts['os_family']|lower == 'debian' or ansible_facts['os_family']|lower == 'osmc' or ansible_facts['os_family']|lower == 'libreelec'

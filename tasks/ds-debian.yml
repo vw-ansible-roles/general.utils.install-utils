@@ -1,0 +1,94 @@
+- name: Firefox - moteur de recherche par défaut
+  when: browser_utils_set_default_search_for_firefox
+  vars:
+    ff_policies_file: /etc/firefox/policies/policies.json
+    ff_search_engines:
+      Add:
+        - Name: "{{ browser_utils_firefox_search_engine_name }}"
+          URLTemplate: "{{ browser_utils_firefox_search_url }}/search?q={searchTerms}"
+          Method: GET
+          IconURL: "{{ browser_utils_firefox_search_url }}/favicon.ico"
+          Alias: "{{ browser_utils_firefox_search_alias }}"
+          Description: "Moteur de recherche interne"
+      Default: "{{ browser_utils_firefox_search_engine_name }}"
+      PreventInstalls: true
+  block:
+    - name: Créer le répertoire des politiques
+      ansible.builtin.file:
+        path: "{{ ff_policies_file | dirname }}"
+        state: directory
+        mode: "0755"
+
+    - name: Vérifier si policies.json existe
+      ansible.builtin.stat:
+        path: "{{ ff_policies_file }}"
+      register: ff_policies_stat
+
+    - name: Lire policies.json existant
+      ansible.builtin.slurp:
+        src: "{{ ff_policies_file }}"
+      register: ff_policies_raw
+      when: ff_policies_stat.stat.exists
+
+    - name: Calculer la configuration fusionnée
+      ansible.builtin.set_fact:
+        ff_policies_merged: >-
+          {{
+            (ff_policies_raw.content | b64decode | from_json
+              if ff_policies_stat.stat.exists
+              else {'policies': {}})
+            | combine({'policies': {'SearchEngines': ff_search_engines}}, recursive=True)
+          }}
+
+    - name: Écrire policies.json fusionné (JSON indenté)
+      ansible.builtin.copy:
+        dest: "{{ ff_policies_file }}"
+        content: "{{ ff_policies_merged | to_nice_json(indent=2) }}\n"
+        mode: "0644"
+        backup: true
+
+- name: Chromium - moteur de recherche par défaut (fusion avec l'existant)
+  when: browser_utils_set_default_search_for_chromium
+  vars:
+    chromium_policy_file: /etc/chromium/policies/managed/search.json
+    chromium_search_policies:
+      DefaultSearchProviderEnabled: true
+      DefaultSearchProviderName: "{{ browser_utils_chromium_search_engine_name }}"
+      DefaultSearchProviderKeyword: "{{ browser_utils_chromium_search_keyword }}"
+      DefaultSearchProviderSearchURL: "{{ browser_utils_chromium_search_url }}/search?q={searchTerms}"
+      DefaultSearchProviderSuggestURL: ""
+      DefaultSearchProviderIconURL: "{{ browser_utils_chromium_search_url }}/favicon.ico"
+  block:
+    - name: Créer le répertoire des politiques
+      ansible.builtin.file:
+        path: "{{ chromium_policy_file | dirname }}"
+        state: directory
+        mode: "0755"
+
+    - name: Vérifier si search.json existe
+      ansible.builtin.stat:
+        path: "{{ chromium_policy_file }}"
+      register: chromium_policy_stat
+
+    - name: Lire search.json existant
+      ansible.builtin.slurp:
+        src: "{{ chromium_policy_file }}"
+      register: chromium_policy_raw
+      when: chromium_policy_stat.stat.exists
+
+    - name: Calculer la configuration fusionnée
+      ansible.builtin.set_fact:
+        chromium_policy_merged: >-
+          {{
+            (chromium_policy_raw.content | b64decode | from_json
+              if chromium_policy_stat.stat.exists
+              else {})
+            | combine(chromium_search_policies)
+          }}
+
+    - name: Écrire search.json fusionné (JSON indenté)
+      ansible.builtin.copy:
+        dest: "{{ chromium_policy_file }}"
+        content: "{{ chromium_policy_merged | to_nice_json(indent=2) }}\n"
+        mode: "0644"
+        backup: true

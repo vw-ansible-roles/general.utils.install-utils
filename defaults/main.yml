@@ -1,2 +1,16 @@
 ---
 # defaults file
+ca_utils_import_certificates: false # set to true to import specified certificates
+ca_utils_set_firefox_certificates_policies: true # will also set firefox policy when ca certificates are imported
+ca_utils_certificates_files: # local files (ansible controller)
+  - /etc/ssl/certs/my_local_ca.pem
+  - /home/john/other_ca_certs/another_ca.pem
+
+browser_utils_set_default_search_for_firefox: true # set to true to set default search engines for firefox browser
+browser_utils_set_default_search_for_chromium: false # set to true to set default search engines for chromium browser
+browser_utils_chromium_search_engine_name: "SearXNG"
+browser_utils_chromium_search_url: "https://searxng.my.domain.fr"
+browser_utils_chromium_search_keyword: "xng"
+browser_utils_firefox_search_engine_name: "SearXNG"
+browser_utils_firefox_search_url: "https://searxng.my.domain.fr/search?q={searchTerms}"
+browser_utils_firefox_search_alias: "xng"
